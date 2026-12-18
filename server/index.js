@@ -16,14 +16,16 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { CsvStore } = require('./store');
+const { createFeishu } = require('./feishu');
 
 const PORT = Number(process.env.PORT || 8787);
 const ROOT = path.resolve(__dirname, '..');
 const FRONTEND_DIR = path.resolve(ROOT, 'frontend');
-const DATA_DIR = path.resolve(__dirname, 'data');
+const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(__dirname, 'data'));
 
 // === 唯一需要替换的一行（CSV -> 数据库） ===
 const store = new CsvStore(DATA_DIR);
+const feishu = createFeishu({ statePath: path.join(DATA_DIR, 'feishu.json') });
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -76,7 +78,15 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/state' && req.method === 'POST') {
       const body = await readBody(req);
       await serial(() => store.save(body));
-      return json(res, 200, { ok: true });
+      json(res, 200, { ok: true });
+      try { feishu.trigger(body); } catch (e) { console.error('飞书同步触发失败:', e.message); }
+      return;
+    }
+    if (p === '/api/feishu/status' && req.method === 'GET') {
+      return json(res, 200, feishu.status());
+    }
+    if (p === '/api/feishu/sync' && req.method === 'POST') {
+      return json(res, 200, await feishu.sync(store.load()));
     }
 
     // 静态文件（仅允许 frontend/ 内，防目录穿越）
@@ -92,6 +102,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`护理记录系统已启动: http://localhost:${PORT}`);
+  console.log(`护理记录系统已启动: http://localhost:${server.address().port}`);
   console.log(`CSV 数据目录: ${DATA_DIR}`);
+  if (feishu.enabled) console.log('飞书同步: 已启用');
 });

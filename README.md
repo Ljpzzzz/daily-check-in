@@ -24,9 +24,11 @@ Web 版电子护理记录系统原型，适用于月子中心、妇产医院或�
 | `frontend/styles.css` | 响应式样式，适配 Pad / 手机 / PC，含适老模式与 A4 打印样式 |
 | `frontend/app.js` | 全部业务逻辑（原生 JS） |
 | `server/index.js` | HTTP 服务 + REST API + 静态托管 |
+| `server/feishu.js` | 可选：保存后单向同步到飞书多维表格 |
 | `server/schema.js` | 数据模型 + CSV↔快照双向映射（扩展点 1） |
 | `server/store.js` | 存储抽象层 `CsvStore`（扩展点 2） |
-| `server/data/*.csv` | 运行时生成的 CSV 数据文件 |
+| `server/data/*.csv` | 运行时生成的 CSV 数据文件（`feishu.json` 为飞书同步状态） |
+| `test/*.test.js` | `node --test` 直接运行，无依赖 |
 | `start.bat` | Windows 一键启动 |
 | `REQUIREMENTS.md` | 原始需求规格说明书 |
 | `AGENTS.md` | 面向 AI 编码代理的项目说明 |
@@ -100,7 +102,22 @@ daily-check-in/
 | GET | `/api/health` | 健康检查 |
 | GET | `/api/state` | 读取全量快照（从 CSV 加载） |
 | POST | `/api/state` | 保存全量快照（写入 CSV，串行防并发） |
+| GET | `/api/feishu/status` | 飞书同步是否启用、上次同步结果 |
+| POST | `/api/feishu/sync` | 立即补推当前快照到飞书（返回同步结果） |
 | — | `/` 及静态资源 | 托管 `frontend/` 下的前端页面 |
+
+**飞书同步（可选）**
+
+保存后自动把每条「宝宝 + 日期」记录单向同步到飞书多维表格（主管查看/归档用），不回写本地，也不传手写签名图片。
+
+1. 在飞书开放平台创建企业自建应用，记录 `App ID`、`App Secret`，并开通多维表格权限 `bitable:app`（如需自动设置链接可读，再加云文档分享相关权限）。
+2. 在 `server/feishu.json`（已 gitignore）写入：
+   ```json
+   { "appId": "cli_xxx", "appSecret": "xxx" }
+   ```
+   或设置环境变量 `FEISHU_APP_ID` / `FEISHU_APP_SECRET`。
+3. 启动服务并保存一次记录，应用会自动创建「每日护理记录」多维表格和数据表，表格/字段信息记在 `server/data/feishu.json`，并尽量把链接设为组织内可读；若失败可在飞书里手动分享，或自己建表并把应用加为可编辑协作者，再把 `appToken`、`tableId` 写进 `server/feishu.json`。
+4. 未配置时功能完全关闭，不影响本地使用；本地删除的记录不会从飞书删除。
 
 **CSV 数据表（10 张，字段见 `server/schema.js`）**
 
@@ -120,6 +137,8 @@ node --check frontend/app.js
 node --check server/schema.js
 node --check server/store.js
 node --check server/index.js
+node --check server/feishu.js
+node --test
 ```
 
 - 全部 JS：`node --check` 通过。
