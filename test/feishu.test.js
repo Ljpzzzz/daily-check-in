@@ -62,3 +62,88 @@ test('loadConfig 环境变量优先，其次读文件，都没有返回 null', (
   assert.deepEqual(loadConfig({ env: {}, configPath: file }), { appId: 'fid', appSecret: 'fsec' });
   assert.deepEqual(loadConfig({ env: { FEISHU_APP_ID: 'eid', FEISHU_APP_SECRET: 'esec' }, configPath: file }), { appId: 'eid', appSecret: 'esec' });
 });
+
+const { createFeishu } = require('../server/feishu');
+function mockFetch(handler) {
+  const calls = [];
+  const f = async (url, opts = {}) => {
+    const body = opts.body ? JSON.parse(opts.body) : undefined;
+    calls.push({ url: String(url), method: opts.method || 'GET', body });
+    const out = handler(String(url), opts.method || 'GET', body);
+    return { ok: true, status: 200, json: async () => out };
+  };
+  f.calls = calls;
+  return f;
+}
+
+test('未配置时 sync 跳过且不发请求', async () => {
+  const f = mockFetch(() => { throw new Error('should not fetch'); });
+  const fe = createFeishu({ env: {}, statePath: path.join(os.tmpdir(), 'no-such-feishu-state.json'), fetchImpl: f, log: { error() {} } });
+  assert.equal(fe.enabled, false);
+  assert.deepEqual(await fe.sync(snap), { ok: false, skipped: true });
+  assert.equal(f.calls.length, 0);
+});
+
+test('首次同步建表并新增，第二次同步更新同一行', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'feishu-state-'));
+  const statePath = path.join(dir, 'feishu.json');
+  let n = 0;
+  const f = mockFetch((url, method, body) => {
+    if (url.endsWith('/tenant_access_token/internal')) return { code: 0, tenant_access_token: 'tok', expire: 7200 };
+    if (url.endsWith('/bitable/v1/apps')) return { code: 0, data: { app: { app_token: 'app1' } } };
+    if (url.endsWith('/tables')) return { code: 0, data: { table_id: 'tbl1' } };
+    if (url.endsWith('/records/batch_create')) return { code: 0, data: { records: body.records.map(() => ({ record_id: 'rec' + (++n) })) } };
+    if (url.endsWith('/records/batch_update')) return { code: 0, data: { records: [] } };
+    if (url.includes('/permissions/')) return { code: 0, data: {} };
+    throw new Error('unexpected ' + url);
+  });
+  const fe = createFeishu({ env: { FEISHU_APP_ID: 'id', FEISHU_APP_SECRET: 'sec' }, statePath, fetchImpl: f, now: () => 1000, log: { error() {} } });
+  assert.equal(fe.enabled, true);
+  const r1 = await fe.sync(snap);
+  assert.equal(r1.ok, true);
+  assert.equal(r1.count, 2);
+  const saved = JSON.parse(fs.readFileSync(statePath, 'utf8'));
+  assert.equal(saved.appToken, 'app1');
+  assert.equal(saved.tableId, 'tbl1');
+  assert.equal(saved.records['b1|2026-12-18'], 'rec1');
+  const r2 = await fe.sync(snap);
+  assert.equal(r2.ok, true);
+  assert.equal(f.calls.filter(c => c.url.endsWith('/records/batch_update')).length, 1);
+  assert.equal(f.calls.filter(c => c.url.endsWith('/records/batch_create')).length, 1);
+  // 重启后不重新建表
+  const fe2 = createFeishu({ env: { FEISHU_APP_ID: 'id', FEISHU_APP_SECRET: 'sec' }, statePath, fetchImpl: f, now: () => 2000, log: { error() {} } });
+  await fe2.sync(snap);
+  assert.equal(f.calls.filter(c => c.url.endsWith('/bitable/v1/apps')).length, 1);
+  assert.equal(fe.status().lastSync.ok, true);
+});
+
+test('token 失效重试一次后成功', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'feishu-state-'));
+  const statePath = path.join(dir, 'feishu.json');
+  let tokCalls = 0, recCalls = 0;
+  const f = mockFetch((url, method, body) => {
+    if (url.endsWith('/tenant_access_token/internal')) { tokCalls++; return { code: 0, tenant_access_token: 't' + tokCalls, expire: 7200 }; }
+    if (url.endsWith('/bitable/v1/apps')) return { code: 0, data: { app: { app_token: 'app1' } } };
+    if (url.endsWith('/tables')) return { code: 0, data: { table_id: 'tbl1' } };
+    if (url.includes('/records/batch_create')) {
+      recCalls++;
+      if (recCalls === 1) return { code: 99991663, msg: 'token invalid' };
+      return { code: 0, data: { records: body.records.map((_, i) => ({ record_id: 'r' + i })) } };
+    }
+    if (url.includes('/permissions/')) return { code: 0, data: {} };
+    throw new Error('unexpected ' + url);
+  });
+  const fe = createFeishu({ env: { FEISHU_APP_ID: 'id', FEISHU_APP_SECRET: 'sec' }, statePath, fetchImpl: f, log: { error() {} } });
+  const r = await fe.sync(snap);
+  assert.equal(r.ok, true);
+  assert.equal(tokCalls, 2);
+});
+
+test('网络异常不抛出，记录错误到 status', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'feishu-state-'));
+  const fe = createFeishu({ env: { FEISHU_APP_ID: 'id', FEISHU_APP_SECRET: 'sec' }, statePath: path.join(dir, 's.json'), fetchImpl: async () => { throw new Error('boom'); }, log: { error() {} } });
+  const r = await fe.sync(snap);
+  assert.equal(r.ok, false);
+  assert.match(r.error, /boom/);
+  assert.equal(fe.status().lastSync.ok, false);
+});

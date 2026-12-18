@@ -147,4 +147,182 @@ function buildRows(snapshot, nowMs = Date.now()) {
   });
 }
 
-module.exports = { loadConfig, buildRows, FIELDS };
+const API = 'https://open.feishu.cn/open-apis';
+const AUTH_CODES = new Set([99991661, 99991663, 99991668]);
+
+function createFeishu({
+  env = process.env,
+  configPath = DEFAULT_CONFIG_PATH,
+  statePath = path.join(__dirname, 'data', 'feishu.json'),
+  fetchImpl = globalThis.fetch,
+  now = () => Date.now(),
+  log = console
+} = {}) {
+  const config = loadConfig({ env, configPath });
+  const enabled = !!(config && config.appId && config.appSecret);
+
+  function readState() {
+    try {
+      const s = JSON.parse(fs.readFileSync(statePath, 'utf8'));
+      return { appToken: s.appToken || '', tableId: s.tableId || '', records: s.records || {}, last: s.last || null, shared: !!s.shared };
+    } catch {
+      return { appToken: '', tableId: '', records: {}, last: null, shared: false };
+    }
+  }
+  let state = readState();
+  let token = '';
+  let tokenExpireAt = 0;
+  let chain = Promise.resolve();
+  let timer = null;
+  let pending = null;
+
+  function saveState() {
+    try {
+      fs.mkdirSync(path.dirname(statePath), { recursive: true });
+      fs.writeFileSync(statePath, JSON.stringify(state, null, 2));
+    } catch (e) {
+      log.error('飞书同步状态保存失败:', e.message);
+    }
+  }
+
+  async function ensureToken() {
+    if (token && now() < tokenExpireAt - 60000) return token;
+    const res = await fetchImpl(`${API}/auth/v3/tenant_access_token/internal`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json; charset=utf-8' },
+      body: JSON.stringify({ app_id: config.appId, app_secret: config.appSecret })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.code !== 0 || !data.tenant_access_token) {
+      throw new Error(`飞书获取 tenant_access_token 失败 ${data.code ?? res.status}: ${data.msg || ''}`);
+    }
+    token = data.tenant_access_token;
+    tokenExpireAt = now() + (Number(data.expire) || 7200) * 1000;
+    return token;
+  }
+
+  async function request(method, urlPath, { body, auth = true, retry = true } = {}) {
+    if (auth) await ensureToken();
+    const res = await fetchImpl(API + urlPath, {
+      method,
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        ...(auth && token ? { Authorization: `Bearer ${token}` } : {})
+      },
+      ...(body ? { body: JSON.stringify(body) } : {})
+    });
+    const data = await res.json().catch(() => ({}));
+    if (auth && retry && (AUTH_CODES.has(data.code) || res.status === 401)) {
+      token = '';
+      tokenExpireAt = 0;
+      return request(method, urlPath, { body, auth, retry: false });
+    }
+    if (!res.ok || data.code !== 0) {
+      const err = new Error(`飞书接口错误 ${data.code ?? res.status}: ${data.msg || urlPath}`);
+      err.code = data.code;
+      throw err;
+    }
+    return data.data || {};
+  }
+
+  async function ensureBase() {
+    if (!state.appToken && config.appToken && config.tableId) {
+      state.appToken = config.appToken;
+      state.tableId = config.tableId;
+      state.shared = true; // 用户自己的表，链接分享不用动
+    }
+    if (!state.appToken) {
+      const created = await request('POST', '/bitable/v1/apps', { body: { name: '每日护理记录' } });
+      state.appToken = created.app && created.app.app_token;
+      if (!state.appToken) throw new Error('飞书创建多维表格未返回 app_token');
+      saveState(); // 先落盘，避免建表失败后重试又建新表
+    }
+    if (!state.tableId) {
+      const t = await request('POST', `/bitable/v1/apps/${state.appToken}/tables`, {
+        body: { table: { name: '护理记录', fields: FIELDS } }
+      });
+      state.tableId = t.table_id;
+      if (!state.tableId) throw new Error('飞书创建数据表未返回 table_id');
+      saveState();
+    }
+    if (!state.shared) {
+      try {
+        await request('PATCH', `/drive/v1/permissions/${state.appToken}/public?type=bitable`, {
+          body: { link_share_entity: 'tenant_readable' }
+        });
+      } catch (e) {
+        log.error('飞书设置文档链接可读失败（可在飞书里手动分享）:', e.message);
+      }
+      state.shared = true; // 失败也不每次重试，避免刷日志
+      saveState();
+    }
+  }
+
+  async function syncOnce(snapshot) {
+    await ensureBase();
+    const rows = buildRows(snapshot, now());
+    const updates = [];
+    const creates = [];
+    for (const r of rows) {
+      const id = state.records[r.key];
+      if (id) updates.push({ record_id: id, fields: r.fields });
+      else creates.push(r);
+    }
+    const base = `/bitable/v1/apps/${state.appToken}/tables/${state.tableId}/records`;
+    for (let i = 0; i < updates.length; i += 500) {
+      await request('PUT', `${base}/batch_update`, { body: { records: updates.slice(i, i + 500) } });
+    }
+    for (let i = 0; i < creates.length; i += 500) {
+      const batch = creates.slice(i, i + 500);
+      const data = await request('POST', `${base}/batch_create`, {
+        body: { records: batch.map(r => ({ fields: r.fields })) }
+      });
+      const got = data.records || [];
+      batch.forEach((r, idx) => {
+        const rec = got[idx];
+        if (rec && rec.record_id) state.records[r.key] = rec.record_id;
+      });
+    }
+    if (creates.length) saveState();
+    return { ok: true, count: rows.length };
+  }
+
+  function sync(snapshot) {
+    if (!enabled) return Promise.resolve({ ok: false, skipped: true });
+    const run = () => syncOnce(snapshot)
+      .then(r => {
+        state.last = { at: new Date(now()).toISOString(), ok: true, count: r.count };
+        saveState();
+        return r;
+      })
+      .catch(e => {
+        const error = e.message || String(e);
+        state.last = { at: new Date(now()).toISOString(), ok: false, count: 0, error };
+        saveState();
+        log.error('飞书同步失败:', error);
+        return { ok: false, error };
+      });
+    chain = chain.then(run, run);
+    return chain;
+  }
+
+  function trigger(snapshot) {
+    if (!enabled) return;
+    pending = snapshot;
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      const snap = pending;
+      pending = null;
+      sync(snap);
+    }, 2000);
+    if (timer.unref) timer.unref();
+  }
+
+  function status() {
+    return { enabled, lastSync: state.last };
+  }
+
+  return { enabled, sync, trigger, status };
+}
+
+module.exports = { loadConfig, buildRows, FIELDS, createFeishu };
