@@ -17,6 +17,7 @@ const fs = require('fs');
 const path = require('path');
 const { CsvStore } = require('./store');
 const { createFeishu } = require('./feishu');
+const { createNotifier } = require('./notify');
 
 const PORT = Number(process.env.PORT || 8787);
 const ROOT = path.resolve(__dirname, '..');
@@ -25,7 +26,8 @@ const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(__dirname, 'data
 
 // === 唯一需要替换的一行（CSV -> 数据库） ===
 const store = new CsvStore(DATA_DIR);
-const feishu = createFeishu({ statePath: path.join(DATA_DIR, 'feishu.json') });
+const notifier = createNotifier();
+const feishu = createFeishu({ statePath: path.join(DATA_DIR, 'feishu.json'), notifier });
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -105,4 +107,5 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log(`护理记录系统已启动: http://localhost:${server.address().port}`);
   console.log(`CSV 数据目录: ${DATA_DIR}`);
   if (feishu.enabled) console.log('飞书同步: 已启用');
+  if (notifier.enabled) console.log(`机器人通知: 已启用 (${notifier.hooks.join(', ')})`);
 });

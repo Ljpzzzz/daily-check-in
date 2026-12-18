@@ -1,0 +1,9 @@
+{
+  "_说明": "复制本文件为 server/feishu.json 后填写。含密钥，请勿提交到 git（已 gitignore）。也可用环境变量覆盖。",
+  "appId": "cli_你的应用ID",
+  "appSecret": "你的应用密钥",
+  "appToken": "",
+  "tableId": "",
+  "webhookUrl": "https://open.feishu.cn/open-apis/bot/v2/hook/你的飞书机器人token",
+  "wecomWebhookUrl": ""
+}

@@ -156,7 +156,8 @@ function createFeishu({
   statePath = path.join(__dirname, 'data', 'feishu.json'),
   fetchImpl = globalThis.fetch,
   now = () => Date.now(),
-  log = console
+  log = console,
+  notifier = null
 } = {}) {
   const config = loadConfig({ env, configPath });
   const enabled = !!(config && config.appId && config.appSecret);
@@ -293,6 +294,10 @@ function createFeishu({
       .then(r => {
         state.last = { at: new Date(now()).toISOString(), ok: true, count: r.count };
         saveState();
+        if (notifier) {
+          try { Promise.resolve(notifier.notify(snapshot, r)).catch(e => log.error('机器人通知失败:', e.message)); }
+          catch (e) { log.error('机器人通知失败:', e.message); }
+        }
         return r;
       })
       .catch(e => {
@@ -300,6 +305,10 @@ function createFeishu({
         state.last = { at: new Date(now()).toISOString(), ok: false, count: 0, error };
         saveState();
         log.error('飞书同步失败:', error);
+        if (notifier) {
+          try { Promise.resolve(notifier.notify(snapshot, { error })).catch(ne => log.error('机器人通知失败:', ne.message)); }
+          catch (ne) { log.error('机器人通知失败:', ne.message); }
+        }
         return { ok: false, error };
       });
     chain = chain.then(run, run);

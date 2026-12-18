@@ -25,6 +25,7 @@ Web 版电子护理记录系统原型，适用于月子中心、妇产医院或�
 | `frontend/app.js` | 全部业务逻辑（原生 JS） |
 | `server/index.js` | HTTP 服务 + REST API + 静态托管 |
 | `server/feishu.js` | 可选：保存后单向同步到飞书多维表格 |
+| `server/notify.js` | 可选：同步后将每日汇总推到飞书/企微群机器人 |
 | `server/schema.js` | 数据模型 + CSV↔快照双向映射（扩展点 1） |
 | `server/store.js` | 存储抽象层 `CsvStore`（扩展点 2） |
 | `server/data/*.csv` | 运行时生成的 CSV 数据文件（`feishu.json` 为飞书同步状态） |
@@ -119,6 +120,23 @@ daily-check-in/
 3. 启动服务并保存一次记录，应用会自动创建「每日护理记录」多维表格和数据表，表格/字段信息记在 `server/data/feishu.json`，并尽量把链接设为组织内可读；若失败可在飞书里手动分享，或自己建表并把应用加为可编辑协作者，再把 `appToken`、`tableId` 写进 `server/feishu.json`。
 4. 未配置时功能完全关闭，不影响本地使用；本地删除的记录不会从飞书删除。
 
+配置样例见 `server/feishu.config.example.json`（复制为 `server/feishu.json` 并填写；含密钥，已 gitignore）。也可用环境变量覆盖：`FEISHU_APP_ID` / `FEISHU_APP_SECRET` / `FEISHU_APP_TOKEN` / `FEISHU_TABLE_ID`。同步使用应用身份 `tenant_access_token`，只操作应用自己创建的内容；本地 CSV 仍是唯一数据源，飞书仅单向归档、不回写。
+
+**机器人通知（可选）**
+
+同步成功（或失败）后，把当日汇总自动发到群机器人，主管无需打开本系统即可看到进度。
+
+1. 飞书：在群设置里添加「自定义机器人」，拿到 webhook 地址，填入 `server/feishu.json` 的 `webhookUrl`（或环境变量 `FEISHU_WEBHOOK_URL`）。
+2. 企微：群机器人 webhook 填入 `wecomWebhookUrl`（或 `WECOM_WEBHOOK_URL`）。
+3. 两类可同时配置；未配置则完全关闭。消息仅为文本摘要（宝宝、妈妈、尿片/喂养/训练次数、同步结果），**不含手写签名图片**。
+4. 通知失败只写日志，不影响护理记录保存与飞书同步。
+
+**小爱同学接入（间接方案，本系统不写专用代码）**
+
+小爱开放能力主要面向硬件设备技能，纯软件系统没有通用技能商店。可行路径是「小爱 + 飞书/企微机器人」：把上面的机器人 webhook 作为消息入口，通过小爱音箱的「自定义技能/IFTTT 类联动」或飞书/企微的小爱插件转发语音指令（如“播报今日护理汇总”）到群，再由群内机器人卡片/文本呈现。本系统只需保证 webhook 可被转发调用即可，语音解析与播报由小爱平台侧完成。
+
+> **隐私提醒**：护理记录含婴幼儿健康信息。飞书多维表格链接与群机器人消息仅对授权主管/护理人员可见，请控制群成员与文档分享范围；签名原件仍留本地，不上云。
+
 **CSV 数据表（10 张，字段见 `server/schema.js`）**
 
 `mothers` / `babies` / `staff` / `records` / `diapers` / `feeds` / `trainings` / `self_care` / `rounds` / `mother_daily`。带 BOM，Excel 直接打开中文不乱码；布尔列用 `1/0`；`sign` 列存 base64 手写签名。
@@ -138,6 +156,7 @@ node --check server/schema.js
 node --check server/store.js
 node --check server/index.js
 node --check server/feishu.js
+node --check server/notify.js
 node --test
 ```
 

@@ -29,6 +29,7 @@ daily-check-in/
    ├─ schema.js                     # 数据模型 + CSV↔快照双向映射（扩展点1）
    ├─ store.js                      # 存储抽象层 CsvStore（扩展点2）
    ├─ feishu.js                     # 可选：保存后单向同步到飞书多维表格
+   ├─ notify.js                     # 可选：同步后将每日汇总推到飞书/企微群机器人
    └─ data/*.csv                    # 运行时生成的 CSV 数据文件（当前 10 张表），feishu.json 为飞书同步状态
 ```
 
@@ -51,6 +52,7 @@ CSV 表：`mothers` / `babies` / `staff` / `records` / `diapers` / `feeds` / `tr
 | POST | `/api/state` | 保存全量快照（写入 CSV，串行防并发） |
 | GET | `/api/feishu/status` | 飞书同步是否启用、上次同步结果 |
 | POST | `/api/feishu/sync` | 立即补推当前快照到飞书 |
+| — | 机器人通知 | 同步后推汇总到飞书/企微群机器人（可选，webhook 配置） |
 | — | `/` 及静态资源 | 托管前端页面 |
 
 ## 四个扩展点（预留的“架子”）
@@ -76,6 +78,7 @@ node --check server/schema.js
 node --check server/store.js
 node --check server/index.js
 node --check server/feishu.js
+node --check server/notify.js
 node --test
 ```
 改了 schema 还要跑 CSV 往返测试（中文、布尔、训练记录、旧数据缺列兼容）。涉及 UI 时可用无头 Chrome `--dump-dom` 检查关键标记是否渲染，但不要声称做了视觉审查，除非确实看过截图。
