@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "每日护理记录系统 · 架构总览",
+    "locale": "zh-CN",
+    "subtitle": "CSV 文件存储 · 四层扩展点 · 多端录入与 A4 归档",
+    "output": ".archify/architecture-nursing-system-20261218-110700/nursing-system.html",
+    "quality_profile": "showcase"
+  },
+  "layout": { "mode": "auto" },
+  "components": [
+    { "id": "caregiver", "type": "external", "label": "护理员 / 主管 / 家属", "sublabel": "Pad·手机·PC", "icon": "person" },
+    { "id": "archive", "type": "external", "label": "A4 归档 / PDF", "sublabel": "纸质留档", "icon": "briefcase" },
+
+    { "id": "ui", "type": "frontend", "label": "单页前端", "sublabel": "7 个功能标签页" },
+    { "id": "forms", "type": "frontend", "label": "护理录入", "sublabel": "尿片/喂养/产妇" },
+    { "id": "sign", "type": "frontend", "label": "手写签名", "sublabel": "Canvas 留痕" },
+    { "id": "summary", "type": "frontend", "label": "当日汇总", "sublabel": "喂养量/排便统计" },
+    { "id": "adapter", "type": "frontend", "label": "存储适配器", "sublabel": "HAS_API 嗅探" },
+    { "id": "lock", "type": "security", "label": "权限锁定", "sublabel": "主管解锁" },
+
+    { "id": "httpserver", "type": "backend", "label": "Node HTTP 服务", "sublabel": "静态 :8787" },
+    { "id": "api", "type": "backend", "label": "REST API", "sublabel": "/api/state" },
+    { "id": "storeiface", "type": "backend", "label": "存储抽象层", "sublabel": "load/save 接口" },
+    { "id": "schema", "type": "backend", "label": "数据模型", "sublabel": "CSV↔快照映射" },
+
+    { "id": "csvstore", "type": "database", "label": "CsvStore", "sublabel": "9 张 CSV 表" },
+    { "id": "localstore", "type": "database", "label": "localStorage", "sublabel": "离线降级" },
+    { "id": "futuredb", "type": "database", "label": "预留 SqlStore", "sublabel": "换库不改路由" }
+  ],
+  "boundaries": [
+    { "kind": "region", "label": "浏览器端（前端）", "wraps": ["ui", "forms", "sign", "summary", "adapter", "lock"] },
+    { "kind": "region", "label": "Node 服务端（后端）", "wraps": ["httpserver", "api", "storeiface", "schema", "csvstore", "futuredb"] }
+  ],
+  "connections": [
+    { "id": "care-ui", "from": "caregiver", "to": "ui", "label": "触屏勾选/签名", "variant": "emphasis" },
+    { "id": "ui-forms", "from": "ui", "to": "forms", "label": "录入" },
+    { "id": "forms-sign", "from": "forms", "to": "sign", "label": "签名" },
+    { "id": "forms-summary", "from": "forms", "to": "summary", "label": "实时统计" },
+    { "id": "lock-forms", "from": "lock", "to": "forms", "label": "锁定禁用", "variant": "security" },
+    { "id": "ui-print", "from": "ui", "to": "archive", "label": "打印 A4/PDF", "variant": "emphasis" },
+    { "id": "adapter-api", "from": "adapter", "to": "api", "label": "HTTP JSON", "variant": "emphasis" },
+    { "id": "adapter-local", "from": "adapter", "to": "localstore", "label": "离线", "variant": "dashed" },
+    { "id": "http-api", "from": "httpserver", "to": "api", "label": "托管" },
+    { "id": "api-store", "from": "api", "to": "storeiface", "label": "load/save" },
+    { "id": "store-schema", "from": "storeiface", "to": "schema", "label": "序列化" },
+    { "id": "store-csv", "from": "storeiface", "to": "csvstore", "label": "当前实现", "variant": "emphasis" },
+    { "id": "store-future", "from": "storeiface", "to": "futuredb", "label": "预留替换", "variant": "dashed" }
+  ],
+  "cards": [
+    { "dot": "emerald", "title": "主链路", "items": ["护理员在 SPA 录入 → 实时汇总 → 手写签名", "存储适配器自动选择在线 API 或离线 localStorage", "一键 window.print 生成固定 10 行的 A4 单"] },
+    { "dot": "cyan", "title": "四层扩展点", "items": ["schema.js 数据模型：加字段只改 fields", "store.js 抽象层：CsvStore 可换 SqlStore", "index.js 入口：一行替换 store 实现", "app.js HAS_API：CSV / localStorage 无缝切换"] },
+    { "dot": "amber", "title": "边界与约束", "items": ["锁定后普通护理员输入禁用，主管可解锁", "CSV 带 BOM，Excel 中文不乱码；布尔 1/0；签名 base64", "当前为单人本地 CSV，并发写由串行队列保护"] }
+  ]
+}

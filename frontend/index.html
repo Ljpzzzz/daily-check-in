@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>每日护理记录系统</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">每日护理记录 <span class="sub">喂奶 / 大小便 / 训练 / 产妇情况</span></div>
+  <div class="top-controls">
+    <label>护理员<select id="staffSelect"></select></label>
+    <span id="roleBadge" class="badge">—</span>
+    <label>日期<input type="date" id="dateInput"></label>
+    <label>宝宝<select id="babySelect"></select></label>
+    <span id="motherInfo" class="muted"></span>
+    <button id="elderBtn" class="btn" title="放大字号、加大按钮，方便长辈操作">大字模式</button>
+    <button id="lockBtn" class="btn btn-warn">锁定</button>
+    <button id="printBtn" class="btn btn-primary">打印 / 导出PDF</button>
+  </div>
+</header>
+
+<nav class="tabs" id="tabs">
+  <button data-tab="archive">档案管理</button>
+  <button data-tab="diaper">换尿片</button>
+  <button data-tab="feed">喂养</button>
+  <button data-tab="training">训练记录</button>
+  <button data-tab="self">自行护理</button>
+  <button data-tab="round">护理查房</button>
+  <button data-tab="mother">产妇情况</button>
+  <button data-tab="summary">当日汇总</button>
+</nav>
+
+<main id="app">
+  <section class="panel" data-panel="archive">
+    <div id="archiveBox"></div>
+  </section>
+
+  <section class="panel" data-panel="diaper">
+    <div class="panel-head">
+      <h2>每日宝宝换尿片情况</h2>
+      <div class="actions">
+         <button class="btn" data-act="add-diaper">＋ 新增一条</button>
+         <button class="btn" data-act="copy-diaper">复制上一条</button>
+         <button class="btn btn-mini btn-demo" data-act="demo-diaper">填写示例</button>
+      </div>
+    </div>
+    <div class="hint">勾选“大便”后请填写色 / 味 / 形 / 奶瓣。打印固定显示 10 行，未填自动留空。</div>
+    <div id="diaperList" class="list"></div>
+  </section>
+
+  <section class="panel" data-panel="feed">
+    <div class="panel-head">
+      <h2>每日宝宝喂养情况</h2>
+      <div class="actions">
+         <button class="btn" data-act="add-feed">＋ 新增一条</button>
+         <button class="btn" data-act="copy-feed">复制上一条</button>
+         <button class="btn btn-mini btn-demo" data-act="demo-feed">填写示例</button>
+      </div>
+    </div>
+    <div class="hint">进水时间与水量单独记录；打印固定显示 10 行。</div>
+    <div id="feedList" class="list"></div>
+  </section>
+
+  <section class="panel" data-panel="training">
+    <div class="panel-head">
+      <h2>每日宝宝训练记录</h2>
+      <div class="actions">
+         <button class="btn" data-act="add-training">＋ 新增一条</button>
+         <button class="btn" data-act="copy-training">复制上一条</button>
+         <button class="btn btn-mini btn-demo" data-act="demo-training">填写示例</button>
+      </div>
+    </div>
+    <div class="hint">记录视觉训练、玩耍训练、抬头/翻身训练、音乐抚触等。类型可先在“档案管理”维护，也可直接输入。</div>
+    <div id="trainingList" class="list"></div>
+  </section>
+
+  <section class="panel" data-panel="self">
+    <div class="panel-head"><h2>客人要求不托管婴儿自行护理记录</h2></div>
+    <div id="selfList" class="list"></div>
+  </section>
+
+  <section class="panel" data-panel="round">
+    <div class="panel-head"><h2>护理查房时间</h2></div>
+    <div id="roundList" class="list"></div>
+  </section>
+
+  <section class="panel" data-panel="mother">
+    <div class="panel-head">
+      <h2>产妇每日情况记录</h2>
+      <button class="btn" data-act="mother-normal">无异常一键勾选</button>
+    </div>
+    <div id="motherForm"></div>
+  </section>
+
+  <section class="panel" data-panel="summary">
+    <div class="panel-head"><h2>当日汇总</h2></div>
+    <div id="summaryBox"></div>
+  </section>
+</main>
+
+<div id="modalRoot"></div>
+<div id="printRoot"></div>
+<button class="back-top no-print" id="backTopBtn" title="回到顶部">↑</button>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "f585ed1c-c844-45c1-a1af-7e5687325536",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "D:\\yunxiao_git\\daily-check-in\\.archify\\architecture-nursing-system-20261218-110700\\candidate.json",
+  "output": "D:\\yunxiao_git\\daily-check-in\\.archify\\architecture-nursing-system-20261218-110700\\nursing-system.html",
+  "specification": {
+    "sha256": "f4996065fc8f7a5239c982c9557f921add937a69aef54f259c41df6074c33ed2",
+    "bytes": 4344
+  },
+  "artifact": {
+    "sha256": "276e9dc6df2521ed3176d25714af75ee4f6c9e7f40e375b4c37b743169766f5f",
+    "bytes": 949610
+  }
+}
