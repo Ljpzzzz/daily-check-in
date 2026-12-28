@@ -3,6 +3,7 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
 
 const ROOT = __dirname;
 const PORT = Number(process.env.PORT) || 8790;
@@ -17,4 +18,11 @@ http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream' });
     res.end(buf);
   });
-}).listen(PORT, '127.0.0.1', () => console.log(`医生排班查询页已启动：http://localhost:${PORT}`));
+}).listen(PORT, () => {
+  console.log(`医生排班查询页已启动：http://localhost:${PORT}`);
+  for (const addrs of Object.values(os.networkInterfaces())) {
+    for (const a of addrs || []) {
+      if (a.family === 'IPv4' && !a.internal) console.log(`局域网访问：http://${a.address}:${PORT}`);
+    }
+  }
+});
