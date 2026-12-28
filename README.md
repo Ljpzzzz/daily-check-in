@@ -145,10 +145,40 @@ daily-check-in/
 
 点顶栏「🎙 语音输入」把说的话插入当前光标所在的文本框；在「Markdown 笔记」里也可点「🎙 语音写入正文」直接追加到正文。浏览器录音后离线编码为 16kHz 单声道 WAV，POST 给本机服务调用离线 ASR 引擎，结果与文字编辑一样走自动保存；音频只写系统临时目录并在转写后删除，不入库、不联网。
 
-1. 在本机安装离线中文 ASR 引擎（推荐 `sherpa-onnx` + SenseVoice/Paraformer 中文模型；也可用 `whisper.cpp` 的 `whisper-cli`；本系统零依赖，引擎本身需单独安装）。
-2. 复制 `server/asr.config.example.json` 为 `server/asr.json`（已 gitignore）并填 `engine`、`model`、`args`（占位符 `<audio>` `<model>` `<tokens>` `<hotwords>`）；也可用环境变量 `ASR_ENGINE` / `ASR_MODEL` / `ASR_ARGS`（JSON 数组）/ `ASR_HOTWORDS` / `ASR_TIMEOUT_MS`。
-3. **麦克风安全上下文前提**：浏览器只允许在 `https://` 或 `localhost` 录音。若需用手机/Pad 通过 `http://<本机IP>:8787` 访问，可在 `server/asr.json` 配 `https: { "cert": "证书路径", "key": "私钥路径" }`（或 `HTTPS_CERT` / `HTTPS_KEY`），并在各终端信任自签证书；否则顶栏会提示改用 localhost，或直接使用设备系统自带的离线输入法听写。
-4. 未配置引擎/模型时自动关闭，按钮会提示未启用，不影响其他功能；转写失败只提示，不会改动已填内容。
+#### 快速安装 sherpa-onnx（Windows，约 5 分钟）
+
+本系统零 npm 依赖；sherpa-onnx 引擎需单独下载，无需编译、无需 Python。
+
+1. **下载预编译 Windows x64 引擎**：打开官方 [Windows x64 预编译包索引](https://k2-fsa.github.io/sherpa/onnx/install/windows/generated/download/windows_x64.html)，选 `static` 版（免配 DLL），例如 `sherpa-onnx-v2.0.4-win-x64-static-MD-RelWithDebInfo.tar.bz2`，下载到 `C:\tools\` 并解压（Windows 自带 `tar` 或 7-Zip 均可）：
+   ```powershell
+   mkdir C:\tools\sherpa-onnx
+   tar -xf C:\tools\sherpa-onnx-v2.0.4-win-x64-static-MD-RelWithDebInfo.tar.bz2 -C C:\tools\sherpa-onnx
+   ```
+   解压后确认 `C:\tools\sherpa-onnx\bin\sherpa-onnx-offline.exe` 存在（版本不同目录名可能带版本号，按实际路径调整）。Linux / macOS 见官方 [安装文档](https://k2-fsa.github.io/sherpa/onnx/install/index.html)。
+
+2. **下载中文离线模型**（SenseVoice int8，中英日韩粤，官方发布）：
+   ```powershell
+   mkdir C:\tools\sherpa-models
+   curl -L -o C:\tools\sherpa-models\sense-voice.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2
+   tar -xf C:\tools\sherpa-models\sense-voice.tar.bz2 -C C:\tools\sherpa-models
+   ```
+   应得到 `C:\tools\sherpa-models\sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17\model.int8.onnx` 和 `tokens.txt`，以及自带测试音频 `test_wavs\zh.wav`。
+
+3. **先单独验证引擎**（不依赖本系统）：
+   ```powershell
+   & "C:\tools\sherpa-onnx\bin\sherpa-onnx-offline.exe" `
+     --sense-voice-model="C:\tools\sherpa-models\sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17\model.int8.onnx" `
+     --tokens="C:\tools\sherpa-models\sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17\tokens.txt" `
+     --sense-voice-language=zh --num-threads=1 `
+     "C:\tools\sherpa-models\sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17\test_wavs\zh.wav"
+   ```
+   终端输出中文即代表引擎与模型可用。
+
+4. **接入本系统**：复制 `server/asr.config.example.json` 为 `server/asr.json`（已 gitignore），`engine` 填上面的 `sherpa-onnx-offline.exe` 路径，`model` 填 `model.int8.onnx`，`tokens` 填 `tokens.txt`（路径建议用正斜杠 `C:/tools/...`，避免 JSON 反斜杠转义）。启动 `node server/index.js`，看到「离线语音识别: 已启用」即成功；浏览器打开 `http://localhost:8787`，点「🎙 语音输入」说一句话即可测试。也可用环境变量 `ASR_ENGINE` / `ASR_MODEL` / `ASR_ARGS`（JSON 数组）/ `ASR_HOTWORDS` / `ASR_TIMEOUT_MS` 覆盖配置；`args` 中 `<audio>` `<model>` `<tokens>` `<hotwords>` 为占位符。
+
+5. **麦克风安全上下文前提**：浏览器只允许在 `https://` 或 `localhost` 录音。若需用手机/Pad 通过 `http://<本机IP>:8787` 访问，可在 `server/asr.json` 配 `https: { "cert": "证书路径", "key": "私钥路径" }`（或 `HTTPS_CERT` / `HTTPS_KEY`），并在各终端信任自签证书；否则顶栏会提示改用 localhost，或直接使用设备系统自带的离线输入法听写。
+
+6. **排错与关闭**：未配置引擎/模型时自动关闭，按钮提示未启用，不影响其他功能；转写失败只提示，不会改动已填内容。启动日志或 `GET /api/asr/status` 可看启用状态；若命令行已识别但页面报错，重点核对 `server/asr.json` 的路径与浏览器是否为 localhost/HTTPS。想换 `whisper.cpp` 时把 `engine` 指向 `whisper-cli.exe`，`args` 按样例中的 `--model ... --language zh --no-timestamps <audio>` 填写即可。
 
 **CSV 数据表（11 张，字段见 `server/schema.js`）**
 

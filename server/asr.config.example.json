@@ -1,12 +1,13 @@
 {
   "_说明": "复制为 server/asr.json 后按本机实际路径修改；真实配置已 gitignore。也可全用环境变量 ASR_ENGINE / ASR_MODEL / ASR_ARGS / ASR_HOTWORDS。",
   "engine": "C:/tools/sherpa-onnx/build/bin/sherpa-onnx-offline.exe",
-  "model": "C:/tools/sherpa-onnx/models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/model.int8.onnx",
-  "tokens": "C:/tools/sherpa-onnx/models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/tokens.txt",
+  "model": "C:/tools/sherpa-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17/model.int8.onnx",
+  "tokens": "C:/tools/sherpa-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17/tokens.txt",
   "hotwords": "尿片 母乳 配方奶 亲喂 恶露 乳腺 抚触 查房 黄疸 会阴",
   "args": [
     "--sense-voice-model=<model>",
     "--tokens=<tokens>",
+    "--sense-voice-language=zh",
     "<audio>"
   ],
   "timeoutMs": 60000,
