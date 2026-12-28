@@ -235,14 +235,6 @@ function initTop() {
   $('#printBtn').onclick = buildPrint;
   $('#voiceBtn').onclick = () => recordVoice(pickVoiceTarget('active'));
   $('#backTopBtn').onclick = () => window.scrollTo({ top: 0, behavior: 'smooth' });
-  // 长辈友好：大字模式（记忆上次选择）
-  try { if (localStorage.getItem('dsh_elder') === '1') document.body.classList.add('elder'); } catch(e) {}
-  syncElderBtn();
-  $('#elderBtn').onclick = () => {
-    const on = document.body.classList.toggle('elder');
-    try { localStorage.setItem('dsh_elder', on ? '1' : '0'); } catch(e) {}
-    syncElderBtn(); toast(on ? '已开启大字模式' : '已关闭大字模式');
-  };
   $('#tabs').onclick = e => {
     const b = e.target.closest('button[data-tab]'); if (!b) return;
     S.tab = b.dataset.tab;
@@ -251,11 +243,6 @@ function initTop() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 }
-function syncElderBtn() {
-  const on = document.body.classList.contains('elder');
-  const b = $('#elderBtn'); if (b) { b.textContent = on ? '恢复标准字号' : '大字模式'; b.classList.toggle('btn-primary', on); }
-}
-
 /* ---------- 长辈友好：一键带入 + 填写示例 ---------- */
 // 一组常用选项按钮：点一下即把值带入对应字段
 function quickPicks(path, options) {

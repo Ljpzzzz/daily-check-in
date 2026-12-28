@@ -9,12 +9,7 @@
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   const params = new URLSearchParams(location.search || '');
-  const state = { kw: params.get('kw') || '', dept: params.get('dept') || '', onlySched: params.get('sched') === '1', elder: localStorage.getItem('doctor_elder') === '1' };
-
-  function syncElder() {
-    document.body.classList.toggle('elder', state.elder);
-    $('elderBtn').textContent = state.elder ? '标准字号' : '大字模式';
-  }
+  const state = { kw: params.get('kw') || '', dept: params.get('dept') || '', onlySched: params.get('sched') === '1' };
 
   function fillDepts() {
     const set = new Set(DOCTORS.map(d => d.dept).filter(Boolean));
@@ -87,12 +82,10 @@
   $('kw').addEventListener('input', e => { state.kw = e.target.value; render(); });
   $('dept').addEventListener('change', e => { state.dept = e.target.value; render(); });
   $('onlySched').addEventListener('change', e => { state.onlySched = e.target.checked; render(); });
-  $('elderBtn').addEventListener('click', () => { state.elder = !state.elder; localStorage.setItem('doctor_elder', state.elder ? '1' : '0'); syncElder(); });
   $('printBtn').addEventListener('click', () => window.print());
   window.addEventListener('beforeprint', () => document.querySelectorAll('details').forEach(d => { d.dataset.wasOpen = d.open ? '1' : ''; d.open = true; }));
   window.addEventListener('afterprint', () => document.querySelectorAll('details').forEach(d => { d.open = d.dataset.wasOpen === '1'; }));
 
-  syncElder();
   fillDepts();
   $('kw').value = state.kw;
   $('dept').value = state.dept;

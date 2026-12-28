@@ -44,15 +44,6 @@ details summary { cursor:pointer; color:var(--blue); font-weight:600; font-size:
 .foot p { margin:4px 0; }
 .foot a { color:var(--blue); }
 
-/* 适老 / 大字模式 */
-body.elder { font-size:19px; }
-body.elder .top h1 { font-size:32px; }
-body.elder .name { font-size:26px; }
-body.elder .meta, body.elder .stat, body.elder .sched table, body.elder .detail-text { font-size:17px; }
-body.elder input[type=search], body.elder select, body.elder button { font-size:18px; padding:12px 14px; }
-body.elder .photo { width:82px; height:102px; }
-body.elder .tag, body.elder .links a, body.elder details summary { font-size:16px; }
-
 @media (max-width:640px) {
   .card-head { flex-wrap:wrap; }
   .links { width:100%; }

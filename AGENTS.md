@@ -18,8 +18,8 @@ Web 版电子护理记录系统，用于月子中心 / 妇产医院 / 月嫂机�
 ```
 daily-check-in/
 ├─ frontend/
-│  ├─ index.html                    # 前端结构与面板（含大字模式开关）
-│  ├─ styles.css                    # 样式（含 .elder 适老模式、@media print）
+│  ├─ index.html                    # 前端结构与面板
+│  ├─ styles.css                    # 样式（响应式 + @media print）
 │  └─ app.js                        # 前端逻辑（状态、渲染、事件、打印）
 ├─ start.bat                        # Windows 一键启动
 ├─ AGENTS.md                        # 本文件
@@ -71,7 +71,6 @@ CSV 表：`mothers` / `babies` / `staff` / `records` / `diapers` / `feeds` / `tr
 - 加一张数据表：在 `schema.js` 的 `TABLES` 定义、`toSnapshot`、`fromSnapshot` 三处都要改；同步更新本文件的 CSV 表清单。
 - 前端渲染函数命名 `renderXxx()`，新增面板后要在 `renderAll()` 里调用；打印模板在 `buildPrint()`。
 - 新记录数组要在 `rec()` 默认值和旧数据兼容分支里同时初始化。
-- 适老/大字模式：`styles.css` 的 `body.elder` 块 + `app.js` 的 `syncElderBtn()` / `localStorage.dsh_elder`。
 - 一键带入：`quickPicks(path, options)` 生成按钮，点击走 `data-act="quick-pick"` 分支。
 - Markdown 笔记：`notes` 表（`title`/`md`/`updated_at`），前端 `mdToHtml()` 先 HTML 转义再解析，笔记不受 `applyLock()` 锁定。
 - 离线语音输入：`server/asr.js` 为可选旁路（未配置自动关闭，调用失败只报错不影响保存）；前端 `recordVoice()` 录音 → `wavFromBlob()` 16kHz 单声道 WAV → `insertVoiceText()` 派发 `input` 事件复用现有自动保存；按钮 `#voiceBtn`（当前光标文本框）与 `[data-act="voice-note"]`（笔记正文）。麦克风须 HTTPS 或 localhost。

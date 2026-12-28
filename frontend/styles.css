@@ -1,4 +1,4 @@
-/* frontend/styles.css — 响应式样式 + 适老模式 + A4 打印 */
+/* frontend/styles.css — 响应式样式 + A4 打印 */
  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 :root{
   --bg:#f2f5f9; --card:#fff; --line:#d9e0ea; --ink:#1f2937; --muted:#6b7280;
@@ -33,7 +33,6 @@ select:focus,input:focus,textarea:focus{outline:none;border-color:var(--brand);b
 .btn-warn{color:var(--warn);border-color:#f6ad55}
 .btn-voice{background:#e8f5e9;border-color:#8bc34a;color:#2e7d32;font-weight:700}
 .btn-voice:hover{background:#dcedc8}
-body.elder .btn-voice{font-size:19px;padding:12px 20px}
 .btn-danger{color:var(--accent);border-color:#fc8181}
 .btn-mini{padding:3px 8px;font-size:12px}
 .badge{font-size:12px;padding:2px 8px;border-radius:10px;background:#ebf4ff;color:var(--brand)}
@@ -110,7 +109,7 @@ main{padding:16px;max-width:1200px;margin:0 auto}
   .topbar{position:relative}
 }
 
-/* ---------- 长辈友好：大字模式 ---------- */
+/* ---------- 长辈友好：一键带入与签名选择 ---------- */
 .quick-picks{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px}
 .quick-picks .qp{
   border:1px solid var(--line);background:#fff;border-radius:16px;padding:4px 12px;
@@ -131,45 +130,8 @@ button.btn-demo{border-color:#805ad5;color:#805ad5}
 .sign-option .sign-img{max-height:36px;max-width:110px}
 .sign-divider{text-align:center;color:var(--muted);font-size:12px;margin:6px 0 10px}
 
-/* 大字模式：整体放大，触控目标更大，对比更强 */
-body.elder{font-size:18px;line-height:1.6}
-body.elder .topbar,body.elder .tabs{padding-left:16px;padding-right:16px}
-body.elder .brand{font-size:24px}
-body.elder .brand .sub{font-size:15px}
-body.elder .top-controls label,body.elder .muted,body.elder .badge,
-body.elder .hint,body.elder .field,body.elder .form-row,
-body.elder .sign-line,body.elder .stat .k{font-size:15px}
-body.elder select,body.elder input,body.elder textarea,body.elder .btn{font-size:18px}
-body.elder select,body.elder input[type=date],body.elder input[type=time],
-body.elder input[type=number],body.elder input[type=text],body.elder textarea{
-  padding:10px 12px;min-height:44px;border-width:2px;border-color:#9fb3c8
-}
-body.elder .btn{padding:12px 18px;min-height:44px}
-body.elder .btn-mini{padding:8px 12px;font-size:15px;min-height:36px}
-body.elder .tabs button{font-size:17px;padding:12px 18px;min-height:48px}
-body.elder .panel-head h2{font-size:21px}
-body.elder .chk{font-size:16px}
-body.elder .chk input{width:22px;height:22px}
-body.elder .stat .v{font-size:32px}
-body.elder .quick-picks .qp{font-size:15px;padding:7px 16px;min-height:36px}
-body.elder .field-hint{font-size:13px}
-body.elder .quick-bar{padding:14px}
-body.elder .quick-label{font-size:15px;min-width:104px}
-body.elder .sign-option{font-size:17px;padding:12px 16px;min-height:52px}
-body.elder .sign-divider{font-size:14px}
-body.elder .row-head .idx{width:30px;height:30px;font-size:15px}
-body.elder .toast{font-size:19px;padding:14px 24px}
-body.elder .back-top{width:56px;height:56px;font-size:26px}
-body.elder .modal canvas{height:220px}
-body.elder .modal h3{font-size:21px}
-@media(max-width:700px){
-  body.elder .brand{font-size:20px}
-  body.elder .tabs button{font-size:15px;padding:10px 14px}
-}
-
 @media print{
   body{background:#fff;font-size:12px}
-  body.elder{font-size:12px;line-height:1.5}
   .topbar,.tabs,main,#modalRoot,.no-print{display:none !important}
   #printRoot{display:block !important}
   @page{size:A4 portrait;margin:10mm}
