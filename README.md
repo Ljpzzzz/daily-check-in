@@ -2,7 +2,7 @@
 
 Web 版电子护理记录系统原型，适用于月子中心、妇产医院或居家月嫂机构。支持 Pad / 手机 / PC 操作，可一键导出 A4 打印/PDF 归档。基于纸质《每日宝宝换尿片/喂养及产妇情况记录单》实现。
 
-> **需求文档**：原始需求、功能拆解、技术栈建议、排期与交互细节见 [REQUIREMENTS.md](REQUIREMENTS.md)。
+> **需求文档**：原始需求、功能拆解、技术栈建议、排期与交互细节见 [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md)。
 >
 > **代理协作约定**：见 [AGENTS.md](AGENTS.md)。
 
@@ -32,7 +32,7 @@ Web 版电子护理记录系统原型，适用于月子中心、妇产医院或�
 | `server/data/*.csv` | 运行时生成的 CSV 数据文件（`feishu.json` 为飞书同步状态） |
 | `test/*.test.js` | `node --test` 直接运行，无依赖 |
 | `start.bat` | Windows 一键启动 |
-| `REQUIREMENTS.md` | 原始需求规格说明书 |
+| `docs/REQUIREMENTS.md` | 原始需求规格说明书 |
 | `AGENTS.md` | 面向 AI 编码代理的项目说明 |
 
 ## 3. 运行方式
@@ -90,7 +90,7 @@ daily-check-in/
 │  ├─ store.js                           # 存储抽象层 CsvStore（扩展点 2）
 │  └─ data/*.csv                         # CSV 数据文件（11 张表，含 notes）
 ├─ AGENTS.md
-├─ REQUIREMENTS.md
+├─ docs/REQUIREMENTS.md
 └─ README.md
 ```
 
