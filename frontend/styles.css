@@ -172,3 +172,26 @@ body.elder .modal h3{font-size:21px}
   @page{size:A4 portrait;margin:10mm}
 }
 #printRoot{display:none}
+
+/* ---- Markdown 笔记 ---- */
+.notes-layout{display:grid;grid-template-columns:220px 1fr;gap:12px;align-items:start}
+.note-list{display:flex;flex-direction:column;gap:6px}
+.note-item{text-align:left;width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:#fff;cursor:pointer;overflow:hidden}
+.note-item.active{border-color:var(--brand);background:#ebf4ff}
+.note-item .t{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.note-item .d{font-size:.85em;color:var(--muted)}
+.note-work{display:flex;flex-direction:column;gap:10px;min-width:0}
+.note-title{width:100%;font-weight:700}
+.note-md{min-height:180px;resize:vertical;width:100%;line-height:1.6;font-family:inherit}
+.md-body{border:1px solid var(--line);border-radius:6px;background:#fff;padding:12px 16px;overflow-wrap:anywhere;line-height:1.7}
+.md-body h1,.md-body h2,.md-body h3,.md-body h4,.md-body h5,.md-body h6{margin:.6em 0 .4em;line-height:1.35}
+.md-body h1{font-size:1.7em}.md-body h2{font-size:1.4em}.md-body h3{font-size:1.2em}
+.md-body p{margin:.5em 0}
+.md-body ul,.md-body ol{padding-left:1.6em;margin:.5em 0}
+.md-body blockquote{border-left:3px solid var(--brand);background:#f7fafc;padding:4px 10px;color:var(--muted);margin:.5em 0}
+.md-body code{background:#f2f5f9;padding:1px 4px;border-radius:3px;font-family:Consolas,monospace}
+.md-body pre{background:#f2f5f9;padding:10px;border-radius:6px;overflow:auto;margin:.5em 0}
+.md-body pre code{background:none;padding:0}
+.md-body hr{border:0;border-top:1px solid var(--line);margin:.8em 0}
+.md-body a{color:var(--brand)}
+@media(max-width:700px){.notes-layout{grid-template-columns:1fr}.note-list{flex-direction:row;overflow-x:auto}.note-item{min-width:140px}}

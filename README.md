@@ -62,6 +62,7 @@ Web 版电子护理记录系统原型，适用于月子中心、妇产医院或�
 - ✅ **权限与锁定**：主管 / 护士长 / 管理员可锁定与解锁；锁定后普通护理员输入项禁用。
 - ✅ **快捷录入**：默认当前时间、复制上一条、无异常一键勾选、填写示例一键带入。
 - ✅ **当日汇总看板**：小便 / 大便次数、母乳 / 配方 / 进水总量、喂养 / 呕吐次数、训练次数。
+- ✅ **Markdown 笔记**：独立笔记页，新建 / 切换 / 删除、输入即自动保存，网页实时渲染 Markdown（标题、加粗、斜体、列表、引用、代码块、链接），可下载 `.md` 文件；不受当日记录锁定影响。
 - ✅ **A4 打印 / PDF**：一键生成与原纸质排版一致的打印视图（换尿片 / 喂养各固定 10 行，未填留空），含签名图片。
 
 ### 4.1 适老化操作适配
@@ -88,7 +89,7 @@ daily-check-in/
 │  ├─ index.js                           # HTTP 服务 + REST API + 静态托管
 │  ├─ schema.js                          # 数据模型 + CSV↔快照双向映射（扩展点 1）
 │  ├─ store.js                           # 存储抽象层 CsvStore（扩展点 2）
-│  └─ data/*.csv                         # CSV 数据文件（10 张表）
+│  └─ data/*.csv                         # CSV 数据文件（11 张表，含 notes）
 ├─ AGENTS.md
 ├─ REQUIREMENTS.md
 └─ README.md
@@ -139,7 +140,7 @@ daily-check-in/
 
 **CSV 数据表（10 张，字段见 `server/schema.js`）**
 
-`mothers` / `babies` / `staff` / `records` / `diapers` / `feeds` / `trainings` / `self_care` / `rounds` / `mother_daily`。带 BOM，Excel 直接打开中文不乱码；布尔列用 `1/0`；`sign` 列存 base64 手写签名。
+`mothers` / `babies` / `staff` / `records` / `diapers` / `feeds` / `trainings` / `self_care` / `rounds` / `mother_daily` / `notes`（Markdown 笔记：`title` / `md` / `updated_at`）。带 BOM，Excel 直接打开中文不乱码；布尔列用 `1/0`；`sign` 列存 base64 手写签名。
 
 ## 6. 四个扩展点（预留的“架子”）
 

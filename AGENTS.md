@@ -30,10 +30,10 @@ daily-check-in/
    ├─ store.js                      # 存储抽象层 CsvStore（扩展点2）
    ├─ feishu.js                     # 可选：保存后单向同步到飞书多维表格
    ├─ notify.js                     # 可选：同步后将每日汇总推到飞书/企微群机器人
-   └─ data/*.csv                    # 运行时生成的 CSV 数据文件（当前 10 张表），feishu.json 为飞书同步状态
+   └─ data/*.csv                    # 运行时生成的 CSV 数据文件（当前 11 张表），feishu.json 为飞书同步状态
 ```
 
-CSV 表：`mothers` / `babies` / `staff` / `records` / `diapers` / `feeds` / `trainings` / `self_care` / `rounds` / `mother_daily`。带 BOM（Excel 中文不乱码）；布尔列用 `1/0`；`sign` 列存 base64 手写签名。
+CSV 表：`mothers` / `babies` / `staff` / `records` / `diapers` / `feeds` / `trainings` / `self_care` / `rounds` / `mother_daily` / `notes`。带 BOM（Excel 中文不乱码）；布尔列用 `1/0`；`sign` 列存 base64 手写签名。
 
 ## 运行方式
 
@@ -69,6 +69,7 @@ CSV 表：`mothers` / `babies` / `staff` / `records` / `diapers` / `feeds` / `tr
 - 新记录数组要在 `rec()` 默认值和旧数据兼容分支里同时初始化。
 - 适老/大字模式：`styles.css` 的 `body.elder` 块 + `app.js` 的 `syncElderBtn()` / `localStorage.dsh_elder`。
 - 一键带入：`quickPicks(path, options)` 生成按钮，点击走 `data-act="quick-pick"` 分支。
+- Markdown 笔记：`notes` 表（`title`/`md`/`updated_at`），前端 `mdToHtml()` 先 HTML 转义再解析，笔记不受 `applyLock()` 锁定。
 
 ## 验证清单（改完必跑）
 

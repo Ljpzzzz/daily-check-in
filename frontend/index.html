@@ -30,6 +30,7 @@
   <button data-tab="round">护理查房</button>
   <button data-tab="mother">产妇情况</button>
   <button data-tab="summary">当日汇总</button>
+  <button data-tab="notes">笔记</button>
 </nav>
 
 <main id="app">
@@ -97,6 +98,22 @@
   <section class="panel" data-panel="summary">
     <div class="panel-head"><h2>当日汇总</h2></div>
     <div id="summaryBox"></div>
+  </section>
+
+  <section class="panel" data-panel="notes">
+    <div class="panel-head">
+      <h2>Markdown 笔记</h2>
+      <div class="actions">
+        <button class="btn btn-primary" data-act="add-note">＋ 新建笔记</button>
+        <button class="btn btn-warn" data-act="del-note">删除当前笔记</button>
+        <button class="btn" data-act="export-note">下载 .md</button>
+      </div>
+    </div>
+    <div class="hint">支持标题、加粗、斜体、列表、引用、代码块、链接；输入即自动保存。</div>
+    <div id="notesBox" class="notes-layout">
+      <div id="noteList" class="note-list"></div>
+      <div id="noteWork" class="note-work"></div>
+    </div>
   </section>
 </main>
 

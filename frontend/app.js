@@ -12,6 +12,7 @@ const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const uid = () => Math.random().toString(36).slice(2, 9);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const nowTime = () => new Date().toTimeString().slice(0, 5);
+const nowStamp = () => `${today()} ${nowTime()}`;
 const today = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -42,6 +43,7 @@ let DB;
 const normalize = d => {
   if (!d || !d.mothers || !d.babies || !d.staff || !d.records) return null;
   if (d.babies.length && d.mothers.length && !d.babies[0].motherId) d.babies[0].motherId = d.mothers[0].id;
+  if (!Array.isArray(d.notes)) d.notes = []; // 兼容旧数据
   return d;
 };
 
@@ -77,7 +79,7 @@ async function boot() {
 }
 
 
-const S = { tab: 'diaper' };
+const S = { tab: 'diaper', noteId: null };
 
 function currentStaff() { return DB.staff.find(x => x.id === $('#staffSelect').value) || DB.staff[0]; }
 function currentBaby()  { return DB.babies.find(x => x.id === $('#babySelect').value) || DB.babies[0]; }
@@ -393,19 +395,118 @@ function renderSummary() {
 }
 
 function renderAll() {
-  renderTopOptions(); renderArchive(); renderDiaper(); renderFeed(); renderTraining(); renderFixed(); renderMother(); renderSummary(); applyLock();
+  renderTopOptions(); renderArchive(); renderDiaper(); renderFeed(); renderTraining(); renderFixed(); renderMother(); renderSummary(); renderNotes(); applyLock();
   $$('#tabs button').forEach(x => x.classList.toggle('active', x.dataset.tab === S.tab));
   $$('.panel').forEach(p => p.classList.toggle('active', p.dataset.panel === S.tab));
 }
 function applyLock() {
   const dis = !canEdit();
   $$('main .panel:not([data-panel="archive"]) input, main .panel:not([data-panel="archive"]) select, main .panel:not([data-panel="archive"]) textarea, main .panel .qp, main .panel .btn-demo, main .panel [data-act^="add-"], main .panel [data-act^="copy-"]').forEach(el => el.disabled = dis);
+  // 笔记独立于当日护理记录锁定，始终可编辑
+  $$('[data-panel="notes"] input, [data-panel="notes"] textarea, [data-panel="notes"] button').forEach(el => el.disabled = false);
   $('#lockBtn').textContent = rec().locked ? (canEdit() ? '解锁' : '已锁定') : '锁定';
+}
+
+/* ---------- Markdown 笔记（零依赖极简渲染：先转义再解析，防 XSS） ---------- */
+function mdInline(s) {
+  return esc(s)
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+|mailto:[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+}
+function mdToHtml(src) {
+  const lines = String(src || '').replace(/\r\n?/g, '\n').split('\n');
+  const out = [];
+  let code = null, listTag = '', items = [];
+  const flushList = () => {
+    if (listTag) out.push(`<${listTag}>${items.join('')}</${listTag}>`);
+    listTag = ''; items = [];
+  };
+  for (const line of lines) {
+    if (/^```/.test(line.trim())) {
+      if (code !== null) { out.push(`<pre><code>${esc(code.join('\n'))}</code></pre>`); code = null; }
+      else { flushList(); code = []; }
+      continue;
+    }
+    if (code !== null) { code.push(line); continue; }
+    const ul = line.match(/^\s*[-*+]\s+(.*)$/);
+    const ol = line.match(/^\s*\d+[.)]\s+(.*)$/);
+    if (ul || ol) {
+      const tag = ul ? 'ul' : 'ol';
+      if (listTag !== tag) { flushList(); listTag = tag; }
+      items.push(`<li>${mdInline((ul || ol)[1])}</li>`);
+      continue;
+    }
+    flushList();
+    if (!line.trim()) continue;
+    if (/^(---+|\*\*\*+)\s*$/.test(line.trim())) { out.push('<hr>'); continue; }
+    const h = line.match(/^(#{1,6})\s+(.*)$/);
+    if (h) { out.push(`<h${h[1].length}>${mdInline(h[2])}</h${h[1].length}>`); continue; }
+    const q = line.match(/^>\s?(.*)$/);
+    if (q) { out.push(`<blockquote>${mdInline(q[1])}</blockquote>`); continue; }
+    out.push(`<p>${mdInline(line)}</p>`);
+  }
+  if (code !== null) out.push(`<pre><code>${esc(code.join('\n'))}</code></pre>`);
+  flushList();
+  return out.join('') || '<p class="muted">还没有内容，在上方输入 Markdown…</p>';
+}
+function currentNote() { return DB.notes.find(x => x.id === S.noteId) || DB.notes[0] || null; }
+function renderNoteList() {
+  const n = currentNote();
+  if (n) S.noteId = n.id;
+  $('#noteList').innerHTML = DB.notes.length
+    ? DB.notes.map(x => `<button type="button" class="note-item ${x.id === S.noteId ? 'active' : ''}" data-act="pick-note" data-id="${esc(x.id)}"><div class="t">${esc(x.title || '未命名笔记')}</div><div class="d">${esc(x.updatedAt || '')}</div></button>`).join('')
+    : '<div class="muted">暂无笔记，点「新建笔记」开始记录。</div>';
+}
+function renderNotes() {
+  const n = currentNote();
+  renderNoteList();
+  $('#noteWork').innerHTML = n ? `
+    <input id="noteTitle" class="note-title" type="text" data-note-field="title" placeholder="笔记标题" value="${esc(n.title)}">
+    <textarea id="noteMd" class="note-md" data-note-field="md" placeholder="# 标题&#10;&#10;用 Markdown 写点什么…">${esc(n.md)}</textarea>
+    <div class="hint">预览（Markdown 渲染）</div>
+    <div id="notePreview" class="md-body">${mdToHtml(n.md)}</div>` : '';
+}
+function handleNoteAction(b) {
+  const act = b.dataset.act;
+  if (act === 'add-note') {
+    const n = { id: uid(), title: '', md: '', updatedAt: nowStamp() };
+    DB.notes.unshift(n); S.noteId = n.id; save(); renderNotes();
+    const t = $('#noteTitle'); if (t) t.focus();
+  } else if (act === 'del-note') {
+    const n = currentNote();
+    if (!n) return toast('没有可删除的笔记');
+    if (!confirm('确定删除笔记「' + (n.title || '未命名笔记') + '」吗？')) return;
+    DB.notes = DB.notes.filter(x => x.id !== n.id);
+    S.noteId = DB.notes.length ? DB.notes[0].id : null;
+    save(); renderNotes();
+  } else if (act === 'pick-note') {
+    S.noteId = b.dataset.id; renderNotes();
+  } else if (act === 'export-note') {
+    const n = currentNote();
+    if (!n) return toast('没有可下载的笔记');
+    const name = (n.title || '未命名笔记').replace(/[\\/:*?"<>|]/g, '_') + '.md';
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([n.md], { type: 'text/markdown;charset=utf-8' }));
+    a.download = name; a.click(); URL.revokeObjectURL(a.href);
+  }
 }
 
 /* ---------- 事件 ---------- */
 document.addEventListener('input', e => {
   const el = e.target;
+  if (el.dataset.noteField !== undefined) {
+    const n = currentNote();
+    if (n) {
+      n[el.dataset.noteField] = el.value;
+      n.updatedAt = nowStamp();
+      save();
+      if (el.dataset.noteField === 'title') renderNoteList();
+      else { const p = $('#notePreview'); if (p) p.innerHTML = mdToHtml(n.md); }
+    }
+    return;
+  }
   if (el.dataset.path !== undefined) {
     if (el.type === 'checkbox') setPath(rec(), el.dataset.path, el.checked);
     else setPath(rec(), el.dataset.path, el.value);
@@ -427,6 +528,7 @@ document.addEventListener('change', e => {
 });
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
+  if (['add-note','del-note','pick-note','export-note'].includes(b.dataset.act)) return handleNoteAction(b);
   const act = b.dataset.act, r = rec(), s = currentStaff();
   if (!canEdit() && !['stamp'].includes(act)) return toast('记录已锁定，仅主管可修改');
   switch (act) {

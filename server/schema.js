@@ -62,6 +62,11 @@ const TABLES = {
              'wound_perineal', 'wound_abdominal', 'therapy_infrared', 'therapy_herb_wash',
              'therapy_herb_bath', 'therapy_sign', 'note'],
     bools: ['breast_stasis', 'breast_crack', 'breast_retract', 'therapy_infrared', 'therapy_herb_wash', 'therapy_herb_bath']
+  },
+  notes: {
+    pk: 'id',
+    fields: ['id', 'title', 'md', 'updated_at'],
+    bools: []
   }
 };
 
@@ -146,7 +151,10 @@ function toSnapshot(tables) {
     staff: rows('staff').map(r => ({
       id: r.id, name: r.name || '', role: r.role || '', code: r.code || '', sign: r.sign || ''
     })),
-    records
+    records,
+    notes: rows('notes').map(r => ({
+      id: r.id, title: r.title || '', md: r.md || '', updatedAt: r.updated_at || ''
+    }))
   };
 }
 
@@ -216,7 +224,10 @@ function fromSnapshot(snap) {
     staff: (snap.staff || []).map(s => ({
       id: s.id || uid(), name: s.name || '', role: s.role || '', code: s.code || '', sign: s.sign || ''
     })),
-    records, diapers, feeds, self_care, rounds, trainings, mother_daily
+    records, diapers, feeds, self_care, rounds, trainings, mother_daily,
+    notes: (snap.notes || []).map(n => ({
+      id: n.id || uid(), title: n.title || '', md: n.md || '', updated_at: n.updatedAt || ''
+    }))
   };
 }
 
