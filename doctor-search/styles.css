@@ -1,0 +1,70 @@
+:root { --blue:#1668a8; --blue-bg:#eaf4fc; --line:#d8e3ec; --text:#203040; --muted:#64788a; --bg:#f5f8fb; --ok:#0f7b52; --ok-bg:#e8f7f0; }
+* { box-sizing:border-box; }
+body { margin:0; font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif; background:var(--bg); color:var(--text); font-size:15px; line-height:1.6; }
+.wrap { max-width:1080px; margin:0 auto; padding:0 16px; }
+.top { background:linear-gradient(120deg,#125b96,#1e83c4); color:#fff; padding:20px 0 18px; }
+.top h1 { margin:0; font-size:26px; font-weight:700; }
+.top .sub { margin:4px 0 0; opacity:.9; font-size:13px; }
+.bar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:16px 0 8px; }
+.bar input[type=search] { flex:1 1 260px; min-width:200px; }
+.bar select { flex:0 1 180px; }
+input[type=search], select { padding:10px 12px; border:1px solid var(--line); border-radius:8px; background:#fff; font:inherit; color:inherit; }
+button { padding:9px 14px; border:1px solid var(--blue); border-radius:8px; background:var(--blue); color:#fff; font:inherit; cursor:pointer; }
+button.ghost { background:#fff; color:var(--blue); }
+.check { display:inline-flex; align-items:center; gap:6px; white-space:nowrap; cursor:pointer; }
+.check input { width:17px; height:17px; accent-color:var(--blue); }
+.stat { color:var(--muted); font-size:13px; margin:6px 0 14px; }
+.list { display:grid; gap:14px; }
+.card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:16px 18px; box-shadow:0 2px 8px rgba(20,60,100,.04); }
+.card-head { display:flex; gap:14px; align-items:flex-start; }
+.photo { width:64px; height:80px; object-fit:cover; border-radius:8px; background:var(--blue-bg); flex:none; border:1px solid var(--line); }
+.head-main { flex:1; min-width:0; }
+.name { font-size:20px; font-weight:700; margin:0 0 2px; }
+.meta { color:var(--muted); font-size:13px; display:flex; flex-wrap:wrap; gap:8px 14px; }
+.tags { margin-top:8px; display:flex; flex-wrap:wrap; gap:6px; }
+.tag { background:var(--blue-bg); color:var(--blue); border-radius:99px; padding:2px 10px; font-size:12px; }
+.tag.ok { background:var(--ok-bg); color:var(--ok); }
+.links { display:flex; gap:8px; flex-wrap:wrap; align-items:flex-start; }
+.links a { text-decoration:none; padding:7px 11px; border-radius:8px; font-size:13px; white-space:nowrap; }
+.links a.primary { background:var(--blue); color:#fff; }
+.links a.secondary { border:1px solid var(--line); color:var(--blue); background:#fff; }
+.sched { margin-top:12px; border-top:1px dashed var(--line); padding-top:10px; }
+.sched-title { font-weight:700; font-size:14px; margin:0 0 6px; }
+.sched table { width:100%; border-collapse:collapse; font-size:13px; text-align:center; }
+.sched th, .sched td { border:1px solid var(--line); padding:6px 4px; }
+.sched th { background:var(--blue-bg); color:var(--blue); font-weight:600; }
+.sched td.slot { background:#f8fbfe; color:var(--muted); font-weight:600; width:60px; }
+.sched td.has { background:var(--ok-bg); color:var(--ok); font-weight:700; }
+.sched .none { color:var(--muted); font-size:13px; margin:0; }
+details { margin-top:10px; border-top:1px dashed var(--line); padding-top:8px; }
+details summary { cursor:pointer; color:var(--blue); font-weight:600; font-size:14px; }
+.detail-text { white-space:pre-wrap; margin:8px 0 2px; font-size:14px; }
+.empty { text-align:center; color:var(--muted); padding:40px 10px; background:#fff; border:1px solid var(--line); border-radius:12px; }
+.foot { margin:28px 0 36px; padding-top:14px; border-top:1px solid var(--line); color:var(--muted); font-size:12px; }
+.foot p { margin:4px 0; }
+.foot a { color:var(--blue); }
+
+/* 适老 / 大字模式 */
+body.elder { font-size:19px; }
+body.elder .top h1 { font-size:32px; }
+body.elder .name { font-size:26px; }
+body.elder .meta, body.elder .stat, body.elder .sched table, body.elder .detail-text { font-size:17px; }
+body.elder input[type=search], body.elder select, body.elder button { font-size:18px; padding:12px 14px; }
+body.elder .photo { width:82px; height:102px; }
+body.elder .tag, body.elder .links a, body.elder details summary { font-size:16px; }
+
+@media (max-width:640px) {
+  .card-head { flex-wrap:wrap; }
+  .links { width:100%; }
+  .sched table { font-size:12px; }
+  .sched td { padding:4px 2px; }
+}
+@media print {
+  body { background:#fff; font-size:12px; }
+  .top { background:#fff; color:#000; border-bottom:2px solid #000; padding:8px 0; }
+  .bar, .links, .foot { display:none; }
+  .card { box-shadow:none; break-inside:avoid; border:1px solid #bbb; }
+  details { display:block; }
+  details > *:not(summary) { display:block !important; }
+  details summary { display:none; }
+}

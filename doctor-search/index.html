@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>深圳市福田区妇幼保健院 · 医生排班查询</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <div class="wrap">
+      <h1>医生排班查询</h1>
+      <p class="sub">深圳市福田区妇幼保健院 · 数据来源：医院官网「科室专家」公开信息</p>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="bar" aria-label="筛选条件">
+      <input id="kw" type="search" placeholder="搜索姓名、科室、职称、擅长、简介…" autocomplete="off">
+      <select id="dept" aria-label="按科室筛选"><option value="">全部科室</option></select>
+      <label class="check"><input id="onlySched" type="checkbox">只看官网有排班</label>
+      <button id="elderBtn" type="button" class="ghost">大字模式</button>
+      <button id="printBtn" type="button" class="ghost">打印</button>
+    </section>
+
+    <p id="stat" class="stat"></p>
+    <div id="list" class="list"></div>
+
+    <footer class="foot">
+      <p>1. 官网「出诊安排」为医院公布的静态排班，可能临时调整；实际出诊与号源请以 <a href="https://www.91160.com/" target="_blank" rel="noopener">健康160</a> 及医院当日公告为准。</p>
+      <p>2. 本页为离线快照查询工具，需更新数据时重新运行抓取脚本。仅供查询参考，不作为就诊依据。</p>
+    </footer>
+  </main>
+
+  <script src="data/doctors.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
