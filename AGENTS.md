@@ -30,6 +30,8 @@ daily-check-in/
    ├─ store.js                      # 存储抽象层 CsvStore（扩展点2）
    ├─ feishu.js                     # 可选：保存后单向同步到飞书多维表格
    ├─ notify.js                     # 可选：同步后将每日汇总推到飞书/企微群机器人
+   ├─ asr.js                        # 可选：离线语音识别旁路（调用本机 ASR 引擎）
+   ├─ asr.config.example.json       # 离线语音识别配置样例（真实 asr.json 已 gitignore）
    └─ data/*.csv                    # 运行时生成的 CSV 数据文件（当前 11 张表），feishu.json 为飞书同步状态
 ```
 
@@ -52,6 +54,8 @@ CSV 表：`mothers` / `babies` / `staff` / `records` / `diapers` / `feeds` / `tr
 | POST | `/api/state` | 保存全量快照（写入 CSV，串行防并发） |
 | GET | `/api/feishu/status` | 飞书同步是否启用、上次同步结果 |
 | POST | `/api/feishu/sync` | 立即补推当前快照到飞书 |
+| GET | `/api/asr/status` | 离线语音识别是否启用、超时与最长录音秒数 |
+| POST | `/api/asr/transcribe` | 上传 WAV，调用本机离线引擎返回转写文字 |
 | — | 机器人通知 | 同步后推汇总到飞书/企微群机器人（可选，webhook 配置） |
 | — | `/` 及静态资源 | 托管前端页面 |
 
@@ -70,6 +74,7 @@ CSV 表：`mothers` / `babies` / `staff` / `records` / `diapers` / `feeds` / `tr
 - 适老/大字模式：`styles.css` 的 `body.elder` 块 + `app.js` 的 `syncElderBtn()` / `localStorage.dsh_elder`。
 - 一键带入：`quickPicks(path, options)` 生成按钮，点击走 `data-act="quick-pick"` 分支。
 - Markdown 笔记：`notes` 表（`title`/`md`/`updated_at`），前端 `mdToHtml()` 先 HTML 转义再解析，笔记不受 `applyLock()` 锁定。
+- 离线语音输入：`server/asr.js` 为可选旁路（未配置自动关闭，调用失败只报错不影响保存）；前端 `recordVoice()` 录音 → `wavFromBlob()` 16kHz 单声道 WAV → `insertVoiceText()` 派发 `input` 事件复用现有自动保存；按钮 `#voiceBtn`（当前光标文本框）与 `[data-act="voice-note"]`（笔记正文）。麦克风须 HTTPS 或 localhost。
 
 ## 验证清单（改完必跑）
 
@@ -80,6 +85,7 @@ node --check server/store.js
 node --check server/index.js
 node --check server/feishu.js
 node --check server/notify.js
+node --check server/asr.js
 node --test
 ```
 改了 schema 还要跑 CSV 往返测试（中文、布尔、训练记录、旧数据缺列兼容）。涉及 UI 时可用无头 Chrome `--dump-dom` 检查关键标记是否渲染，但不要声称做了视觉审查，除非确实看过截图。

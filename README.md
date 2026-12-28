@@ -26,6 +26,7 @@ Web 版电子护理记录系统原型，适用于月子中心、妇产医院或�
 | `server/index.js` | HTTP 服务 + REST API + 静态托管 |
 | `server/feishu.js` | 可选：保存后单向同步到飞书多维表格 |
 | `server/notify.js` | 可选：同步后将每日汇总推到飞书/企微群机器人 |
+| `server/asr.js` | 可选：离线语音识别旁路（调用本机 ASR 引擎） |
 | `server/schema.js` | 数据模型 + CSV↔快照双向映射（扩展点 1） |
 | `server/store.js` | 存储抽象层 `CsvStore`（扩展点 2） |
 | `server/data/*.csv` | 运行时生成的 CSV 数据文件（`feishu.json` 为飞书同步状态） |
@@ -106,6 +107,8 @@ daily-check-in/
 | POST | `/api/state` | 保存全量快照（写入 CSV，串行防并发） |
 | GET | `/api/feishu/status` | 飞书同步是否启用、上次同步结果 |
 | POST | `/api/feishu/sync` | 立即补推当前快照到飞书（返回同步结果） |
+| GET | `/api/asr/status` | 离线语音识别是否启用及超时/时长上限 |
+| POST | `/api/asr/transcribe` | 上传 16kHz 单声道 WAV，返回转写文字 |
 | — | `/` 及静态资源 | 托管 `frontend/` 下的前端页面 |
 
 **飞书同步（可选）**
@@ -138,7 +141,16 @@ daily-check-in/
 
 > **隐私提醒**：护理记录含婴幼儿健康信息。飞书多维表格链接与群机器人消息仅对授权主管/护理人员可见，请控制群成员与文档分享范围；签名原件仍留本地，不上云。
 
-**CSV 数据表（10 张，字段见 `server/schema.js`）**
+**离线语音输入（可选，全程不出本机）**
+
+点顶栏「🎙 语音输入」把说的话插入当前光标所在的文本框；在「Markdown 笔记」里也可点「🎙 语音写入正文」直接追加到正文。浏览器录音后离线编码为 16kHz 单声道 WAV，POST 给本机服务调用离线 ASR 引擎，结果与文字编辑一样走自动保存；音频只写系统临时目录并在转写后删除，不入库、不联网。
+
+1. 在本机安装离线中文 ASR 引擎（推荐 `sherpa-onnx` + SenseVoice/Paraformer 中文模型；也可用 `whisper.cpp` 的 `whisper-cli`；本系统零依赖，引擎本身需单独安装）。
+2. 复制 `server/asr.config.example.json` 为 `server/asr.json`（已 gitignore）并填 `engine`、`model`、`args`（占位符 `<audio>` `<model>` `<tokens>` `<hotwords>`）；也可用环境变量 `ASR_ENGINE` / `ASR_MODEL` / `ASR_ARGS`（JSON 数组）/ `ASR_HOTWORDS` / `ASR_TIMEOUT_MS`。
+3. **麦克风安全上下文前提**：浏览器只允许在 `https://` 或 `localhost` 录音。若需用手机/Pad 通过 `http://<本机IP>:8787` 访问，可在 `server/asr.json` 配 `https: { "cert": "证书路径", "key": "私钥路径" }`（或 `HTTPS_CERT` / `HTTPS_KEY`），并在各终端信任自签证书；否则顶栏会提示改用 localhost，或直接使用设备系统自带的离线输入法听写。
+4. 未配置引擎/模型时自动关闭，按钮会提示未启用，不影响其他功能；转写失败只提示，不会改动已填内容。
+
+**CSV 数据表（11 张，字段见 `server/schema.js`）**
 
 `mothers` / `babies` / `staff` / `records` / `diapers` / `feeds` / `trainings` / `self_care` / `rounds` / `mother_daily` / `notes`（Markdown 笔记：`title` / `md` / `updated_at`）。带 BOM，Excel 直接打开中文不乱码；布尔列用 `1/0`；`sign` 列存 base64 手写签名。
 
@@ -158,11 +170,12 @@ node --check server/store.js
 node --check server/index.js
 node --check server/feishu.js
 node --check server/notify.js
+node --check server/asr.js
 node --test
 ```
 
 - 全部 JS：`node --check` 通过。
-- CSV 往返：中文 / 布尔值 / 固定行数 / 关联关系均正确，生成 10 个 CSV 文件。
+- CSV 往返：中文 / 布尔值 / 固定行数 / 关联关系均正确，生成 11 个 CSV 文件。
 - HTTP：健康检查、读取、静态页面、POST 写 CSV 全部实测通过。
 - UI：无头 Chrome 加载后档案、标签页、一键带入、签名选择弹窗等均正确渲染，无运行时错误。
 

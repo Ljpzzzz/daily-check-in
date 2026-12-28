@@ -1,2 +1,4 @@
 server/feishu.json
 server/data/feishu.json
+server/asr.json
+server/asr-runtime/

@@ -79,7 +79,7 @@ async function boot() {
 }
 
 
-const S = { tab: 'diaper', noteId: null };
+const S = { tab: 'diaper', noteId: null, lastInput: null };
 
 function currentStaff() { return DB.staff.find(x => x.id === $('#staffSelect').value) || DB.staff[0]; }
 function currentBaby()  { return DB.babies.find(x => x.id === $('#babySelect').value) || DB.babies[0]; }
@@ -111,6 +111,90 @@ function toast(msg) {
   t.className = 'toast'; t.textContent = msg;
   document.body.appendChild(t);
   setTimeout(() => t.remove(), 3200);
+}
+
+/* ---------- 离线语音输入（录音 → 本机 WAV 转写 → 插入当前文本框） ---------- */
+const VOICE = { recorder: null, stream: null, chunks: [], target: null };
+const VOICE_LABEL = '🎙 语音输入';
+
+function setVoiceLabel(label) {
+  const b = $('#voiceBtn'); if (b) b.textContent = label;
+  $$('[data-act="voice-note"]').forEach(x => x.textContent = label.startsWith('⏹') ? label : '🎙 语音写入正文');
+}
+function pickVoiceTarget(mode) {
+  if (mode === 'note') return $('#noteMd');
+  const el = S.lastInput;
+  return (el && el.isConnected && !el.disabled) ? el : null;
+}
+// 浏览器解码录音后离线重采样为 16kHz 单声道 PCM，封装 WAV（服务端无需 ffmpeg）
+async function wavFromBlob(blob, rate = 16000) {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  const ac = new AC();
+  try {
+    const audio = await ac.decodeAudioData(await blob.arrayBuffer());
+    const len = Math.max(1, Math.round(audio.duration * rate));
+    const buf = new ArrayBuffer(44 + len * 2), dv = new DataView(buf);
+    const wr = (o, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(o + i, s.charCodeAt(i)); };
+    wr(0, 'RIFF'); dv.setUint32(4, 36 + len * 2, true); wr(8, 'WAVE'); wr(12, 'fmt ');
+    dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+    dv.setUint32(24, rate, true); dv.setUint32(28, rate * 2, true);
+    dv.setUint16(32, 2, true); dv.setUint16(34, 16, true);
+    wr(36, 'data'); dv.setUint32(40, len * 2, true);
+    const ch = audio.getChannelData(0), step = audio.length / len;
+    for (let i = 0; i < len; i++) {
+      const s = Math.max(-1, Math.min(1, ch[Math.floor(i * step)]));
+      dv.setInt16(44 + i * 2, Math.round(s < 0 ? s * 0x8000 : s * 0x7fff), true);
+    }
+    return new Blob([buf], { type: 'audio/wav' });
+  } finally { ac.close(); }
+}
+function insertVoiceText(el, text) {
+  const start = el.selectionStart ?? el.value.length, end = el.selectionEnd ?? el.value.length;
+  el.value = el.value.slice(0, start) + text + el.value.slice(end);
+  el.focus();
+  const pos = start + text.length;
+  try { el.setSelectionRange(pos, pos); } catch {}
+  el.dispatchEvent(new Event('input', { bubbles: true })); // 复用现有自动保存与笔记预览
+}
+async function recordVoice(target) {
+  if (VOICE.recorder && VOICE.recorder.state === 'recording') { VOICE.recorder.stop(); return; }
+  if (!HAS_API) return toast('语音输入需要连接本机服务，离线文件模式不可用');
+  if (!target) return toast('请先点一下要输入的文本框，再按语音输入');
+  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+    return toast('当前地址不能录音：请改用 localhost 或 HTTPS 访问（见 README）');
+  }
+  let st;
+  try { st = await (await fetch('/api/asr/status')).json(); } catch { return toast('无法连接本机语音服务'); }
+  if (!st.enabled) return toast('离线语音识别未启用，请配置 server/asr.json');
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+  } catch { return toast('麦克风未授权或不可用'); }
+  const mime = ['audio/webm;codecs=opus', 'audio/webm', ''].find(m => !m || MediaRecorder.isTypeSupported(m));
+  const rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+  VOICE.recorder = rec; VOICE.stream = stream; VOICE.chunks = []; VOICE.target = target;
+  rec.ondataavailable = e => { if (e.data.size) VOICE.chunks.push(e.data); };
+  rec.onstop = () => finishVoice();
+  rec.start();
+  setVoiceLabel('⏹ 停止录音');
+  toast(`正在听…再点一次停止（最长 ${st.maxSeconds || 60} 秒）`);
+  setTimeout(() => { if (VOICE.recorder === rec && rec.state === 'recording') rec.stop(); }, (st.maxSeconds || 60) * 1000);
+}
+async function finishVoice() {
+  const stream = VOICE.stream, target = VOICE.target, chunks = VOICE.chunks;
+  VOICE.recorder = null; VOICE.stream = null; VOICE.target = null; VOICE.chunks = [];
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  if (!target || !chunks.length) { setVoiceLabel(VOICE_LABEL); return toast('未录到声音'); }
+  setVoiceLabel('识别中…');
+  try {
+    const wav = await wavFromBlob(new Blob(chunks, { type: chunks[0].type || 'audio/webm' }));
+    const res = await fetch('/api/asr/transcribe', { method: 'POST', headers: { 'Content-Type': 'audio/wav' }, body: wav });
+    const d = await res.json();
+    if (!d.ok || !d.text) return toast('识别失败：' + (d.error || '未识别到文字'));
+    insertVoiceText(target, d.text);
+    toast('已插入语音文字，请核对');
+  } catch (e) { toast('语音识别出错：' + e.message); }
+  finally { setVoiceLabel(VOICE_LABEL); }
 }
 
 /* ---------- 通用绑定：data-path 指向 record 内路径 ---------- */
@@ -149,6 +233,7 @@ function initTop() {
     toast(r.locked ? '记录已锁定' : '记录已解锁');
   };
   $('#printBtn').onclick = buildPrint;
+  $('#voiceBtn').onclick = () => recordVoice(pickVoiceTarget('active'));
   $('#backTopBtn').onclick = () => window.scrollTo({ top: 0, behavior: 'smooth' });
   // 长辈友好：大字模式（记忆上次选择）
   try { if (localStorage.getItem('dsh_elder') === '1') document.body.classList.add('elder'); } catch(e) {}
@@ -465,6 +550,7 @@ function renderNotes() {
   $('#noteWork').innerHTML = n ? `
     <input id="noteTitle" class="note-title" type="text" data-note-field="title" placeholder="笔记标题" value="${esc(n.title)}">
     <textarea id="noteMd" class="note-md" data-note-field="md" placeholder="# 标题&#10;&#10;用 Markdown 写点什么…">${esc(n.md)}</textarea>
+    <div><button type="button" class="btn btn-voice" data-act="voice-note">🎙 语音写入正文</button></div>
     <div class="hint">预览（Markdown 渲染）</div>
     <div id="notePreview" class="md-body">${mdToHtml(n.md)}</div>` : '';
 }
@@ -518,6 +604,13 @@ document.addEventListener('input', e => {
     if (o) { o[el.dataset.field] = el.value; save(); if (el.dataset.entity==='babies'||el.dataset.entity==='mothers') renderTopOptions(); }
   }
 });
+document.addEventListener('focusin', e => {
+  const el = e.target;
+  if ((el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && el.type === 'text')) &&
+      (el.dataset.path !== undefined || el.dataset.noteField !== undefined || el.dataset.entity !== undefined)) {
+    S.lastInput = el; // 供顶栏「语音输入」插入当前光标所在文本框
+  }
+});
 document.addEventListener('change', e => {
   const el = e.target;
   if (el.dataset.path && el.type === 'checkbox' && el.dataset.path.includes('.stool')) {
@@ -528,6 +621,7 @@ document.addEventListener('change', e => {
 });
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
+  if (b.dataset.act === 'voice-note') { recordVoice(pickVoiceTarget('note')); return; }
   if (['add-note','del-note','pick-note','export-note'].includes(b.dataset.act)) return handleNoteAction(b);
   const act = b.dataset.act, r = rec(), s = currentStaff();
   if (!canEdit() && !['stamp'].includes(act)) return toast('记录已锁定，仅主管可修改');

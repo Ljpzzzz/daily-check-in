@@ -6,6 +6,8 @@
  * - GET  /api/state         读取全量快照（从 CSV）
  * - POST /api/state         保存全量快照（写入 CSV）
  * - GET  /api/health        健康检查
+ * - GET  /api/asr/status    离线语音识别是否启用
+ * - POST /api/asr/transcribe 离线转写 16kHz 单声道 WAV（可选旁路）
  * - 静态文件：frontend/ 下的 index.html / styles.css / app.js
  *
  * 启动： node server/index.js   （默认端口 8787，可用 PORT 环境变量覆盖）
@@ -13,11 +15,13 @@
  */
 
 const http = require('http');
+const https = require('https');
 const fs = require('fs');
 const path = require('path');
 const { CsvStore } = require('./store');
 const { createFeishu } = require('./feishu');
 const { createNotifier } = require('./notify');
+const { createAsr } = require('./asr');
 
 const PORT = Number(process.env.PORT || 8787);
 const ROOT = path.resolve(__dirname, '..');
@@ -28,6 +32,7 @@ const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(__dirname, 'data
 const store = new CsvStore(DATA_DIR);
 const notifier = createNotifier();
 const feishu = createFeishu({ statePath: path.join(DATA_DIR, 'feishu.json'), notifier });
+const asr = createAsr();
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -59,6 +64,21 @@ function readBody(req) {
   });
 }
 
+// 读取二进制音频（WAV），限制大小，避免撑爆内存
+function readRaw(req, limit) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    req.on('data', c => {
+      size += c.length;
+      if (size > limit) { reject(new Error('音频超过大小限制')); req.destroy(); }
+      else chunks.push(c);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks)));
+    req.on('error', reject);
+  });
+}
+
 // 简易串行队列：避免并发写 CSV 造成交错（扩展点：数据库事务替代）
 let writeChain = Promise.resolve();
 function serial(fn) {
@@ -67,7 +87,7 @@ function serial(fn) {
   return result;
 }
 
-const server = http.createServer(async (req, res) => {
+const handler = async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   const p = url.pathname;
 
@@ -90,6 +110,19 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/feishu/sync' && req.method === 'POST') {
       return json(res, 200, await feishu.sync(store.load()));
     }
+    if (p === '/api/asr/status' && req.method === 'GET') {
+      return json(res, 200, asr.status());
+    }
+    if (p === '/api/asr/transcribe' && req.method === 'POST') {
+      if (!asr.enabled) return json(res, 503, { ok: false, error: '离线语音识别未启用' });
+      const raw = await readRaw(req, asr.config.maxBytes);
+      try {
+        return json(res, 200, { ok: true, text: await asr.transcribe(raw) });
+      } catch (e) {
+        console.error('离线语音识别失败:', e.message);
+        return json(res, 200, { ok: false, error: e.message });
+      }
+    }
 
     // 静态文件（仅允许 frontend/ 内，防目录穿越）
     let rel = decodeURIComponent(p === '/' ? '/index.html' : p);
@@ -101,11 +134,19 @@ const server = http.createServer(async (req, res) => {
   } catch (e) {
     return json(res, 500, { error: e.message || 'server error' });
   }
-});
+};
+
+// 配置了 HTTPS 证书则启用 HTTPS，满足局域网 Pad/手机麦克风的安全上下文要求
+const tls = asr.config.https;
+const useHttps = tls && tls.cert && tls.key && fs.existsSync(tls.cert) && fs.existsSync(tls.key);
+const server = useHttps
+  ? https.createServer({ cert: fs.readFileSync(tls.cert), key: fs.readFileSync(tls.key) }, handler)
+  : http.createServer(handler);
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`护理记录系统已启动: http://localhost:${server.address().port}`);
+  console.log(`护理记录系统已启动: ${useHttps ? 'https' : 'http'}://localhost:${server.address().port}`);
   console.log(`CSV 数据目录: ${DATA_DIR}`);
   if (feishu.enabled) console.log('飞书同步: 已启用');
   if (notifier.enabled) console.log(`机器人通知: 已启用 (${notifier.hooks.join(', ')})`);
+  if (asr.enabled) console.log('离线语音识别: 已启用');
 });
